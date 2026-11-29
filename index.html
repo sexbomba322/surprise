@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сюрприз</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b0b10;font-family:Arial,sans-serif;overflow:hidden}
+  #start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  #btn{font-size:26px;padding:22px 38px;border:none;border-radius:50px;cursor:pointer;
+       background:#ff3b6b;color:#fff;box-shadow:0 0 30px #ff3b6b88;transition:transform .2s}
+  #btn:hover{transform:scale(1.07)}
+  #heart{display:inline-block;animation:beat 1s infinite}
+  @keyframes beat{50%{transform:scale(1.35)}}
+  #scare{display:none;position:fixed;inset:0;background:#000;color:#ff1a1a;cursor:none;
+         align-items:center;justify-content:center;gap:4vw;padding:2vw;box-sizing:border-box}
+  #art{font:bold 1.15vw/1.05 "Courier New",monospace;color:#ff2020;margin:0;
+       text-shadow:0 0 8px #f00;white-space:pre}
+  #msg{max-width:34vw;text-align:left}
+  #msg h1{font-size:3vw;margin:0 0 2vw;text-shadow:0 0 15px #f00;animation:blink 1s steps(2) infinite}
+  #msg p{font-size:1.7vw;line-height:1.4;margin:0;color:#ff5a5a}
+  #msg small{display:block;margin-top:3vw;font-size:1vw;color:#552222}
+  @keyframes blink{50%{opacity:.35}}
+  #scare.on{animation:shake .15s infinite}
+  @keyframes shake{25%{transform:translate(2px,-2px)}75%{transform:translate(-2px,2px)}}
+  @media (max-width:800px){#scare{flex-direction:column}#art{font-size:2vw}#msg{max-width:90vw}#msg h1{font-size:6vw}#msg p{font-size:4vw}}
+</style>
+</head>
+<body>
+<div id="start"><button id="btn">Нажми на меня — будет сюрприз <span id="heart">❤️</span></button></div>
+
+<div id="scare">
+  <pre id="art"></pre>
+  <div id="msg">
+    <h1>⚠ ВАШ КОМПЬЮТЕР БЫЛ ЗАБЛОКИРОВАН ⚠</h1>
+    <p>Максимальная просьба — ничего не трогать!<br>
+       Иначе ваш SSD вместе с материнской платой превратится в кирпич.</p>
+  </div>
+</div>
+
+<script>
+const shape = `
+                      ######################
+                 ###############################
+              #####                       #######
+            ####    ###########              ####
+                  ###############              ##
+                #################              ##
+               ###################             ##
+               ####  #####  #####             ##
+               ###    ###    ####             ##
+               ####  #####  #####             ##
+                ################              ##
+                 ####  ###  ####              ##
+                  ##############              ##
+                   # ## ## ## #               ##
+                ##################            ##
+             ########################         ##
+           ############################       ##
+          ##############################      ##
+         #### ######################## ###    ##
+         ###   ######################   ###   ##
+         ##    ######################    ##   ##
+                ####################          ##
+                 ##################           ##
+                  ################            ##
+                                                ##
+                                                ##`;
+const art = document.getElementById('art');
+const scare = document.getElementById('scare');
+const start = document.getElementById('start');
+let flick, ctx, melody;
+
+function draw(){
+  art.textContent = shape.replace(/#/g, () => Math.random() < .5 ? '0' : '1');
+}
+
+function music(){
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const master = ctx.createGain(); master.gain.value = .5; master.connect(ctx.destination);
+  // эхо
+  const delay = ctx.createDelay(); delay.delayTime.value = .45;
+  const fb = ctx.createGain(); fb.gain.value = .5;
+  delay.connect(fb); fb.connect(delay); delay.connect(master);
+  // низкий гул
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
+  const drone = ctx.createGain(); drone.gain.value = .22;
+  [55, 58.3, 82.4].forEach(f => {
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
+    o.connect(lp); o.start();
+  });
+  lp.connect(drone); drone.connect(master);
+  const lfo = ctx.createOscillator(), lg = ctx.createGain();
+  lfo.frequency.value = .15; lg.gain.value = 120; lfo.connect(lg); lg.connect(lp.frequency); lfo.start();
+  // жутковатая мелодия-колокольчики (минор)
+  const notes = [220, 261.6, 293.7, 329.6, 349.2, 415.3, 440];
+  melody = setInterval(() => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.value = notes[Math.floor(Math.random()*notes.length)] * (Math.random()<.3 ? 2 : 1);
+    const t = ctx.currentTime;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(.12, t + .03);
+    g.gain.exponentialRampToValueAtTime(.001, t + 2.2);
+    o.connect(g); g.connect(master); g.connect(delay);
+    o.start(t); o.stop(t + 2.3);
+  }, 1300);
+}
+
+function stop(){
+  clearInterval(flick); clearInterval(melody);
+  if (ctx) ctx.close();
+  scare.style.display = 'none'; scare.classList.remove('on');
+  start.style.display = 'flex';
+}
+
+document.getElementById('btn').addEventListener('click', () => {
+  const el = document.documentElement;
+  (el.requestFullscreen || el.webkitRequestFullscreen).call(el).catch(()=>{});
+  start.style.display = 'none';
+  scare.style.display = 'flex'; scare.classList.add('on');
+  draw(); flick = setInterval(draw, 120);
+  music();
+});
+
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) stop(); });
+document.addEventListener('contextmenu', e => { if (scare.style.display==='flex') e.preventDefault(); });
+</script>
+</body>
+</html>
